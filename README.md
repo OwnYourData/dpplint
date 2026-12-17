@@ -144,6 +144,18 @@ complete and are not a legal assessment.
   `level` looks for a member name repeated within one JSON object of the
   passport as delivered (the response, or the posted body), and `passport` is
   `skipped`.
+- Criteria with `check.type: json_schema` (DPP-BAT-002) validate a passport
+  in the compressed serialization against JSON Schemas of a third-party
+  artifact set, today the Semantic Data Artifacts 1.0.0 of the EU DPP
+  registry: the public view for batteries and the schema of the subgroup that
+  `contentSpecificationIds` names. Values that are IRIs of a concept scheme
+  of the set must be concepts of it. Each finding names the JSON Pointer of
+  the value and the publisher's message code. A passport in the expanded full
+  serialization, or one that names another version of the content
+  specification, is `skipped` (`not_evaluated`). The artifacts are not in this
+  repository: `docker/fetch_artifacts.rb` fetches them when the image is built,
+  as dpp-criteria describes them in `artifacts/`, and rejects every file whose
+  SHA-256 differs.
 - Criteria whose condition does not hold are reported as `skipped`.
 - Every `skipped` criterion carries a `reason` and a `reason_code`
   (`not_applicable`, `no_evidence`, `not_evaluated`, … as defined under
@@ -349,3 +361,12 @@ The DPP Linter is part of [PACE-DPP](https://dpp-austria.at/) – Promoting and 
 ## License
 
 Apache License 2.0 – see [LICENSE](LICENSE).
+
+The image also contains, unchanged and under their own licences, the
+third-party artifact sets that dpp-criteria describes, in
+`/usr/src/app/artifacts/<id>/`, each with its licence text (`LICENSE`) and its
+description (`ARTIFACTS.yaml`).
+The Semantic Data Artifacts of the EU DPP registry (`eu-dpp-1.0.0`) are
+© European Union and licensed under the
+[EUPL 1.2](https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12);
+dpplint uses them unchanged and does not modify them.

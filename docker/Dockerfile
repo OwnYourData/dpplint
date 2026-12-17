@@ -13,7 +13,8 @@ RUN apk add --no-cache git && \
     cd /criteria && git checkout ${DPP_CRITERIA_REF} && \
     git rev-parse --short HEAD > /criteria/REF && \
     node scripts/build_structures.js && \
-    { [ -f build/soya-context.json ] || echo '{}' > build/soya-context.json; }
+    { [ -f build/soya-context.json ] || echo '{}' > build/soya-context.json; } && \
+    mkdir -p artifacts
 
 FROM ${SOYA_WEB_CLI_IMAGE}
 RUN apk add --no-cache ruby ruby-bundler tzdata yaml
@@ -22,6 +23,12 @@ COPY Gemfile Gemfile.lock ./
 RUN apk add --no-cache --virtual .build-deps build-base ruby-dev yaml-dev && \
     bundle install && \
     apk del .build-deps
+# Third-party artifact sets that dpp-criteria describes in artifacts/ (for
+# check.type json_schema): fetched unchanged, each file checked against its
+# SHA-256, with the licence text; see docker/fetch_artifacts.rb.
+COPY docker/fetch_artifacts.rb ./docker/fetch_artifacts.rb
+COPY --from=criteria /criteria/artifacts ./artifacts-descriptions
+RUN ruby docker/fetch_artifacts.rb artifacts-descriptions artifacts && rm -rf artifacts-descriptions
 COPY . .
 COPY --from=criteria /criteria/criteria ./criteria
 COPY --from=criteria /criteria/build/structures ./structures

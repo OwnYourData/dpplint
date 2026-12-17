@@ -5,6 +5,8 @@
 # DIDLINT_BUDGET seconds in total.
 # SOYA_CONTEXT.json records which SOyA context the structures of the image were
 # built with (fetched or a cached copy, and from when).
+# artifacts/ holds the third-party artifact sets that docker/fetch_artifacts.rb
+# fetched unchanged when the image was built (DPPLINT_ARTIFACTS_DIR).
 #
 # NU_CHECKER_URL is the Nu Html Checker that dpplint runs itself (in the
 # deployment a second container of the pod, on 127.0.0.1); without it,
@@ -25,6 +27,7 @@ Rails.application.config.x.dpplint = ActiveSupport::OrderedOptions.new.tap do |c
   c.check_timeout   = ENV.fetch("CHECK_TIMEOUT", (c.check_deadline + 5).to_s).to_f
   c.criteria_dir    = ENV.fetch("DPP_CRITERIA_DIR", Rails.root.join("criteria").to_s)
   c.structures_dir  = ENV.fetch("DPP_STRUCTURES_DIR", Rails.root.join("structures").to_s)
+  c.artifacts_dir   = ENV.fetch("DPPLINT_ARTIFACTS_DIR", Rails.root.join("artifacts").to_s)
   c.criteria_ref    = (File.read(Rails.root.join("CRITERIA_REF")).strip rescue "unknown")
   c.soya_context    = (JSON.parse(File.read(ENV.fetch("SOYA_CONTEXT_FILE", Rails.root.join("SOYA_CONTEXT.json").to_s))) rescue {})
 end
