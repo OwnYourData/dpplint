@@ -1,0 +1,22 @@
+{
+  "digitalProductPassportId": "https://dpp.example.org/dpp/battery-0001",
+  "uniqueProductIdentifier": "https://dpp.example.org/p/BAT-0001",
+  "granularity": "https://repository.product-passport.ec.europa.eu/core/vocabs/granularity-level#item",
+  "dppStatus": "https://repository.product-passport.ec.europa.eu/core/vocabs/instance-status#validStatus",
+  "lastUpdated": "2026-12-01T10:00:00Z",
+  "dppSchemaVersion": "EN 18223:2026",
+  "economicOperatorId": "did:example:operator",
+  "contentSpecificationIds": [
+    "https://repository.product-passport.ec.europa.eu/core/1.0.0",
+    "https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0",
+    "https://repository.product-passport.ec.europa.eu/product/batteries/subgroup/ind/1.0.0"
+  ],
+  "elements": [
+    {
+      "elementId": "registrantIdentity",
+      "objectType": "SingleValuedDataElement",
+      "valueDataType": "xsd:string",
+      "value": "urn:uuid:00000000-0000-4000-8000-000000000001"
+    }
+  ]
+}

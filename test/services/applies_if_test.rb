@@ -1,17 +1,31 @@
 require "test_helper"
 
 class AppliesIfTest < ActiveSupport::TestCase
-  BAT_002 = [{ "path" => "$.contentSpecificationIds[?search(@, '[Bb]atter')]", "exists" => true }].freeze
+  BAT_002 = [{ "path" => "$.contentSpecificationIds[?match(@, 'https://repository[.]product-passport[.]ec[.]europa[.]eu/product/batteries/[0-9]+[.][0-9]+[.][0-9]+')]",
+               "exists" => true }].freeze
+  BATTER = [{ "path" => "$.contentSpecificationIds[?search(@, '[Bb]atter')]", "exists" => true }].freeze
   PCDS_008 = [{ "path" => "$.contentSpecificationIds[?search(@, '59040|PCDS|pcds')]", "exists" => true }].freeze
 
   def holds?(conditions, passport) = AppliesIf.holds?(conditions, passport)
 
-  test "DPP-BAT-002: search() with I-Regexp on contentSpecificationIds" do
-    assert holds?(BAT_002, { "contentSpecificationIds" => ["urn:x", "EN 18222 Battery"] })
-    assert holds?(BAT_002, { "contentSpecificationIds" => ["battery-passport"] })
-    refute holds?(BAT_002, { "contentSpecificationIds" => ["BATTERY"] })
+  test "DPP-BAT-002: match() with I-Regexp on contentSpecificationIds" do
+    eu = "https://repository.product-passport.ec.europa.eu/"
+    assert holds?(BAT_002, { "contentSpecificationIds" => ["#{eu}core/1.0.0", "#{eu}product/batteries/1.0.0"] })
+    assert holds?(BAT_002, { "contentSpecificationIds" => ["#{eu}product/batteries/1.1.0"] })
+    refute holds?(BAT_002, { "contentSpecificationIds" => ["#{eu}product/batteries/subgroup/ind/1.0.0"] })
+    refute holds?(BAT_002, { "contentSpecificationIds" => ["#{eu}product/batteries/1.0.0/schemas"] })
+    refute holds?(BAT_002, { "contentSpecificationIds" => ["https://repositoryXproduct-passport.ec.europa.eu/product/batteries/1.0.0"] })
+    refute holds?(BAT_002, { "contentSpecificationIds" => ["battery_eu_guidance_v2.0"] })
     refute holds?(BAT_002, { "contentSpecificationIds" => [] })
     refute holds?(BAT_002, {})
+  end
+
+  test "search() with I-Regexp on contentSpecificationIds" do
+    assert holds?(BATTER, { "contentSpecificationIds" => ["urn:x", "EN 18222 Battery"] })
+    assert holds?(BATTER, { "contentSpecificationIds" => ["battery-passport"] })
+    refute holds?(BATTER, { "contentSpecificationIds" => ["BATTERY"] })
+    refute holds?(BATTER, { "contentSpecificationIds" => [] })
+    refute holds?(BATTER, {})
   end
 
   test "DPP-PCDS-008: alternatives in search()" do
@@ -32,8 +46,8 @@ class AppliesIfTest < ActiveSupport::TestCase
   end
 
   test "the filter selects array elements or member values, nothing from a string" do
-    assert holds?(BAT_002, { "contentSpecificationIds" => { "a" => "Battery" } })
-    refute holds?(BAT_002, { "contentSpecificationIds" => "Battery" })
+    assert holds?(BATTER, { "contentSpecificationIds" => { "a" => "Battery" } })
+    refute holds?(BATTER, { "contentSpecificationIds" => "Battery" })
   end
 
   test "an invalid I-Regexp is found before the JSONPath is evaluated (dpp-criteria 4b17bb8)" do

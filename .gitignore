@@ -5,3 +5,6 @@
 /criteria
 /structures
 /CRITERIA_REF
+
+# Third-party artifact sets, fetched by docker/fetch_artifacts.rb (never committed)
+/artifacts/

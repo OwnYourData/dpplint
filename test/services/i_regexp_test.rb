@@ -12,6 +12,10 @@ class IRegexpTest < ActiveSupport::TestCase
   end
 
   test "patterns of DPP-BAT-002 and DPP-PCDS-008" do
+    bat = "https://repository[.]product-passport[.]ec[.]europa[.]eu/product/batteries/[0-9]+[.][0-9]+[.][0-9]+"
+    assert IRegexp.match?(bat, "https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0")
+    refute IRegexp.match?(bat, "https://repository.product-passport.ec.europa.eu/product/batteries/1.0.0/x")
+    assert_nil IRegexp.problem(bat)
     assert IRegexp.search?("[Bb]atter", "EN 18222 Battery passport")
     assert IRegexp.search?("[Bb]atter", "battery")
     refute IRegexp.search?("[Bb]atter", "BATTERY")
