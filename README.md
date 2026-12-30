@@ -75,6 +75,15 @@ complete and are not a legal assessment.
   time, or answers with something other than JSON, the criteria that need it
   are reported as `skipped` (`not_evaluated`) with the reason, and the rest of
   the check goes on.
+- With `GET`, dpplint requests the product identifier as JSON. If the answer
+  is not the expanded full serialization (no `elements` array, EN 18223 Annex
+  A), dpplint also requests the identifier with `representation=full` (EN
+  18222 8.1: without the parameter an EN 18222 service answers in the
+  compressed representation). If a full serialization comes back, the
+  integrity binding (`proof`), the related resources (`links`) and the
+  elementIds (`element_ids`) are checked on it; all other criteria check the
+  passport as delivered without a parameter. The response reports the URL
+  under `retrieval.fullRepresentation`.
 - Criteria with `check.type: proof` check integrity proofs of the passport.
   Without `key_from` (DPP-SEC-002) every proof found is verified with the key
   it names:
@@ -82,8 +91,11 @@ complete and are not a legal assessment.
     cryptosuite `eddsa-jcs-2022`, key from `verificationMethod`);
   - the passport as compact JWS (VC-JOSE-COSE, `EdDSA` or `ES256`, key from
     `kid`). With `GET`, dpplint also requests the identifier with
-    `Accept: application/vc+jwt, application/jwt, application/jose`; a JWS
-    delivered that way has to carry the same passport as the JSON answer;
+    `Accept: application/vc+jwt, application/jwt, application/jose`, and, if
+    no JWS comes and the answer was not the full serialization, once more
+    with `representation=full`; a JWS delivered that way has to carry the
+    same passport as the JSON answer without a parameter or with
+    `representation=full`;
   - the passport DID (`digitalProductPassportId`, `did:oyd`): its DID
     document, resolved by didlint in the current version, carries in the
     service of type `DigitalProductPassport` a `payloadHash` (SHA-256
@@ -92,7 +104,9 @@ complete and are not a legal assessment.
     `serviceEndpoint` with `representation=full` (EN 18222 8.1; without it an
     EN 18222 service answers in the compressed representation) and compares
     the hash with these bytes and with the bytes delivered for the product
-    identifier (with `POST`: with the content sent).
+    identifier: without a parameter or, if that answer is compressed, with
+    `representation=full`, which then has to name the same passport and
+    product (with `POST`: with the content sent).
 
   With `key_from` (DPP-SEC-013) at least one verified proof has to be issued
   with a key of the DID at that path (the economic operator); otherwise the

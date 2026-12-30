@@ -249,4 +249,53 @@ class ProofCheckTest < ActiveSupport::TestCase
     assert_match(/did-oyd-log not checked \(didlint not reachable/, result.skipped)
     assert_equal "not_evaluated", result.code
   end
+
+  # The product identifier answers in the compressed representation by
+  # default; only the bytes it delivers with representation=full are attested.
+  PRODUCT_ID = "https://dpp.example.org/01/1".freeze
+
+  def full_passport = attested_passport.merge("elements" => [{ "elementId" => "weight", "objectType" => "SingleValuedDataElement", "value" => 1 }])
+  def full_bytes = JSON.generate(full_passport)
+  def compressed_passport = attested_passport.merge("weight" => 1)
+  def full_of(json = full_passport, bytes = JSON.generate(json))
+    PassportFetcher::Full.new(json: json, raw: bytes.b, url: "#{PRODUCT_ID}?representation=full")
+  end
+
+  def compressed_outcome(full:, jws: nil, endpoint_body: full_bytes, document: passport_did_document(payload_hash: ProofCheck.multihash(endpoint_body)))
+    ProofCheck.new(CHECK, compressed_passport, raw: JSON.generate(compressed_passport).b, jws: jws, full: full,
+                                               didlint: FakeDidlint.new(docs: { PASSPORT_DID => document }),
+                                               resolver: FakeResolver.new(FULL_ENDPOINT => endpoint_body)).outcome
+  end
+
+  test "compressed by default: the bytes delivered with representation=full are compared with payloadHash" do
+    assert_empty compressed_outcome(full: full_of).messages
+  end
+
+  test "compressed by default without the full representation fails as before" do
+    assert_equal ["passport delivered for the product identifier differs from the passport attested by payloadHash #{ProofCheck.multihash(full_bytes)}"],
+                 compressed_outcome(full: nil).messages.map { |m| m[:message] }
+  end
+
+  test "attested full representation of another product fails" do
+    other = full_passport.merge("uniqueProductIdentifier" => "https://dpp.example.org/01/2")
+    result = compressed_outcome(full: full_of(other), endpoint_body: JSON.generate(other))
+    assert_match(%r{\Athe attested full representation \(https://dpp.example.org/01/1\?representation=full\) differs from the passport delivered without a parameter in uniqueProductIdentifier},
+                 result.messages.first[:message])
+  end
+
+  test "full representation that is not the attested one fails" do
+    changed = full_passport.merge("dppStatus" => "Inactive")
+    assert_match(/differs from the passport attested by payloadHash/, compressed_outcome(full: full_of(changed)).messages.first[:message])
+  end
+
+  test "JWS whose payload is the full representation passes next to the compressed passport" do
+    jws = Jws.parse(sign_jws(passport.merge("elements" => []), kid: "#{did_key}##{key_multibase}"))
+    full = PassportFetcher::Full.new(json: passport.merge("elements" => []), raw: "".b, url: "#{PRODUCT_ID}?representation=full")
+    check = { "type" => "proof", "formats" => %w[vc-jose-cose] }
+    assert_empty ProofCheck.new(check, passport.merge("weight" => 1), jws: jws, full: full).outcome.messages
+    result = ProofCheck.new(check, passport.merge("weight" => 1), jws: Jws.parse(sign_jws(passport.merge("dppStatus" => "Inactive"), kid: "#{did_key}##{key_multibase}")),
+                                                                  full: full).outcome
+    assert_equal ["JWS payload differs from the passport delivered as JSON (without a parameter and with representation=full)"],
+                 result.messages.map { |m| m[:message] }
+  end
 end

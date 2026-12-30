@@ -13,7 +13,7 @@ module Api
         fetch = PassportFetcher.new(resolver).fetch(product_id)
         render json: PassportLinter.new(deadline: deadline, resolver: resolver)
           .run(passport: fetch.json, product_id: product_id, retrieval: fetch.info, jws: fetch.jws, jws_only: fetch.jws_only,
-               raw: fetch.raw, jws_unchecked: fetch.jws_unchecked)
+               raw: fetch.raw, jws_unchecked: fetch.jws_unchecked, full: fetch.full)
       end
 
       # POST /api/v1/validate with a passport as JSON body, or as compact JWS
