@@ -178,6 +178,20 @@ class PassportLinterTest < ActiveSupport::TestCase
     assert_equal "1 of 1 automated checks passed", report[:summary][:text]
   end
 
+  test "element_ids and links criteria use the full representation when the product identifier answers compressed" do
+    text = File.read(Rails.root.join("test/fixtures/files/element_ids/DPP-DAT-021/warning/full-same-id-in-two-collections.json"))
+    full = PassportFetcher::Full.new(json: JSON.parse(text), raw: text.b, url: "#{UPI}?representation=full")
+    compressed = { "uniqueProductIdentifier" => UPI }
+    criteria = [criterion({ "type" => "element_ids", "unique" => "passport" }).merge("id" => "DPP-DAT-021"),
+                criterion({ "type" => "links", "element_type" => "RelatedResource", "required" => %w[contentType url] }).merge("id" => "DPP-DAT-011")]
+    linter = -> { PassportLinter.new(catalogue: FakeCatalogue.new(criteria), resolver: FakeResolver.new({})) }
+    with_full = linter.call.run(passport: compressed, product_id: UPI, raw: compressed.to_json.b, full: full)[:criteria]
+    assert_equal "warning", with_full.first[:result]
+    without = linter.call.run(passport: compressed, product_id: UPI, raw: compressed.to_json.b)[:criteria]
+    assert_equal %w[skipped not_evaluated], without.first.values_at(:result, :reason_code)
+    assert_equal %w[skipped not_applicable], without.last.values_at(:result, :reason_code)
+  end
+
   test "html criteria with markup_errors use the Nu Html Checker of the linter, and are skipped without one" do
     check = { "type" => "html", "markup_errors" => "forbidden" }
     checker = SlowServer.new { [0, SlowServer.http(200, '{"messages":[{"type":"error","lastLine":3,"message":"Stray end tag “p”."}]}')] }

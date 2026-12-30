@@ -13,7 +13,9 @@ require "openssl"
 #   cryptosuite eddsa-jcs-2022; key from verificationMethod;
 # - vc-jose-cose: the passport as compact JWS (application/vc+jwt), signed
 #   with EdDSA or ES256; key from the header kid. If the passport was also
-#   delivered as plain JSON, the JWS payload has to be the same passport;
+#   delivered as plain JSON, the JWS payload has to be the same passport, in
+#   the representation delivered without a parameter or with
+#   representation=full;
 # - did-oyd-log: the DID document of digitalProductPassportId (did:oyd,
 #   resolved by didlint, current version) carries in its service of type
 #   DigitalProductPassport a payloadHash: SHA-256 multihash (base58btc) of the
@@ -21,8 +23,11 @@ require "openssl"
 #   representation (the serviceEndpoint is requested with
 #   representation=full, EN 18222 8.1; without it an EN 18222 service answers
 #   in the compressed representation). The bytes delivered for the product
-#   identifier have to be the same. The attestation is made with the key of
-#   the passport DID.
+#   identifier have to be the same: those delivered without a parameter, or,
+#   if the product identifier answers in the compressed representation, those
+#   it delivers with representation=full (which then has to name the same
+#   passport and product). The attestation is made with the key of the
+#   passport DID.
 # Passports without a proof, and proofs in formats this version does not
 # verify, are skipped. Keys come from did:key directly or from the DID
 # document resolved by didlint. A skip carries a reason_code ("Results" in
@@ -42,11 +47,15 @@ class ProofCheck
 
   # passport: the passport as JSON; raw: its bytes as delivered for the product
   # identifier (nil for POST); jws: a Jws of the passport, if one was delivered;
-  # jws_only: true if the passport is the JWS payload (nothing to compare it with).
-  def initialize(check, passport, raw: nil, jws: nil, jws_only: false, didlint: Didlint.new, resolver: HttpResolver.new)
+  # jws_only: true if the passport is the JWS payload (nothing to compare it with);
+  # full: the passport as delivered for the product identifier with
+  # representation=full (PassportFetcher::Full), if the answer without the
+  # parameter was not the full serialization.
+  def initialize(check, passport, raw: nil, jws: nil, jws_only: false, full: nil, didlint: Didlint.new, resolver: HttpResolver.new)
     @check = check
     @passport = passport
     @raw = raw
+    @full = full
     @jws = jws
     @jws_only = jws_only
     @didlint = didlint
@@ -196,9 +205,10 @@ class ProofCheck
     return [violation("verification method #{vm} is not an Ed25519 or P-256 key that can be resolved")] unless key
     return [violation("JWS signature (#{@jws.alg}) by #{vm} does not verify")] unless @jws.valid_with?(key)
     return [violation("JWS payload is not a JSON object")] unless @jws.payload.is_a?(Hash)
-    return [] if @jws_only || Jcs.dump(@jws.payload) == Jcs.dump(@passport.except("proof"))
+    return [] if @jws_only
+    return [] if [@passport, @full&.json].compact.any? { |p| Jcs.dump(@jws.payload) == Jcs.dump(p.except("proof")) }
 
-    [violation("JWS payload differs from the passport delivered as JSON")]
+    [violation("JWS payload differs from the passport delivered as JSON#{' (without a parameter and with representation=full)' if @full}")]
   end
 
   # --- did-oyd-log ---
@@ -234,12 +244,24 @@ class ProofCheck
     return [violation("passport at the serviceEndpoint #{endpoint} does not match payloadHash #{expected} of the passport DID (SHA-256 is #{actual})")] if actual != expected
     return (same_content?(attested.body) ? [] : [violation("passport sent for checking differs from the passport attested by payloadHash #{expected}")]) unless @raw
     return [] if self.class.multihash(@raw) == expected
+    return full_binding if @full && self.class.multihash(@full.raw) == expected
 
     if same_content?(attested.body)
       [warning("passport delivered for the product identifier has the attested content but not the attested bytes, so payloadHash cannot be checked on it directly")]
     else
       [violation("passport delivered for the product identifier differs from the passport attested by payloadHash #{expected}")]
     end
+  end
+
+  # The bytes delivered with representation=full are the attested ones; that
+  # serialization has to name the same passport and product as the one
+  # delivered without a parameter.
+  def full_binding
+    differ = %w[digitalProductPassportId uniqueProductIdentifier].reject { |k| @full.json[k] == @passport[k] }
+    return [] if differ.empty?
+
+    [violation("the attested full representation (#{@full.url}) differs from the passport delivered without a parameter in " \
+               "#{differ.map { |k| "#{k} (#{@full.json[k].inspect}, #{@passport[k].inspect})" }.join(', ')}")]
   end
 
   def same_content?(body)

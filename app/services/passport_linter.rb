@@ -18,6 +18,12 @@
 # it retrieves (release manifests of an artifact set, redirects, size,
 # default serialization, product identifier).
 #
+# If the product identifier answers in the compressed serialization and the
+# full one is delivered with representation=full (`full`, PassportFetcher),
+# the integrity binding, the related resources (links) and the elementIds are
+# checked on the full serialization; all other criteria on the passport as
+# delivered without a parameter.
+#
 # A check ends within its time limit (CheckDeadline): a criterion whose
 # requests are cut off by it, or that would need a request after it, is
 # reported as skipped (not_evaluated) with the reason; the results reached
@@ -37,9 +43,10 @@ class PassportLinter
     @nu_checker = nu_checker
   end
 
-  def run(passport:, product_id: nil, retrieval: nil, jws: nil, jws_only: false, raw: nil, jws_unchecked: nil, source: nil)
+  def run(passport:, product_id: nil, retrieval: nil, jws: nil, jws_only: false, raw: nil, jws_unchecked: nil, source: nil, full: nil)
     @product_id = product_id
     @raw = raw
+    @full = full
     @source = source || raw
     @jws = jws
     @jws_only = jws_only
@@ -181,7 +188,8 @@ class PassportLinter
   def proof(base, check, passport)
     return skip(base, @jws_unchecked, "not_evaluated") if @jws_unchecked
 
-    outcome = ProofCheck.new(check, passport, raw: @raw, jws: @jws, jws_only: @jws_only, didlint: @didlint, resolver: @resolver).outcome
+    outcome = ProofCheck.new(check, passport, raw: @raw, jws: @jws, jws_only: @jws_only, full: @full, didlint: @didlint,
+                             resolver: @resolver).outcome
     return skip(base, outcome.skipped, outcome.code) if outcome.skipped
 
     base.merge(result: result_for(outcome.messages), messages: outcome.messages)
@@ -190,7 +198,9 @@ class PassportLinter
   end
 
   def element_ids(base, check, passport)
-    outcome = ElementIdsCheck.new(check, passport, source: @source).outcome
+    outcome = if @full then ElementIdsCheck.new(check, @full.json, source: @full.raw).outcome
+              else ElementIdsCheck.new(check, passport, source: @source).outcome
+              end
     return skip(base, outcome.skipped, outcome.code) if outcome.skipped
 
     base.merge(result: result_for(outcome.messages), messages: outcome.messages)
@@ -211,7 +221,7 @@ class PassportLinter
   end
 
   def links(base, check, passport)
-    links_check = LinksCheck.new(check, passport, resolver: @resolver)
+    links_check = LinksCheck.new(check, @full&.json || passport, resolver: @resolver)
     return skip(base, "no #{check['element_type']} elements", "not_applicable") if links_check.resources.empty?
 
     messages = links_check.messages

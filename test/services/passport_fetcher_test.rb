@@ -45,4 +45,60 @@ class PassportFetcherTest < ActiveSupport::TestCase
                                 Jws::ACCEPT => [200, "application/json", passport.to_json])
     assert_nil PassportFetcher.new(resolver).fetch(UPI).jws
   end
+
+  # Answers GET requests by URL and Accept header; requests are recorded.
+  class UrlResolver
+    attr_reader :requests
+
+    def initialize(responses) = (@responses, @requests = responses, [])
+
+    def get(url, accept: nil)
+      @requests << [url, accept]
+      status, type, body = @responses.fetch([url, accept]) { [406, "text/plain", ""] }
+      HttpResolver::Response.new(url: url, status: status, content_type: type, body: body)
+    end
+  end
+
+  FULL = "#{UPI}?representation=full".freeze
+
+  def full_passport = passport.merge("elements" => [{ "elementId" => "weight", "objectType" => "SingleValuedDataElement", "value" => 1 }])
+
+  test "compressed by default: the full representation and the JWS are requested with representation=full" do
+    jws = sign_jws(full_passport, kid: "#{did_key}##{key_multibase}")
+    resolver = UrlResolver.new([UPI, "application/json"] => [200, "application/json", passport.to_json],
+                               [FULL, "application/json"] => [200, "application/json", full_passport.to_json],
+                               [FULL, Jws::ACCEPT] => [200, "application/vc+jwt", jws])
+    result = PassportFetcher.new(resolver).fetch(UPI)
+    assert_equal passport, result.json
+    assert_equal full_passport, result.full.json
+    assert_equal full_passport.to_json.b, result.full.raw
+    assert_equal FULL, result.info[:fullRepresentation]
+    assert_equal jws, result.jws.compact
+    assert_equal "json and jws", result.info[:securedAs]
+    assert_equal [[UPI, "application/json"], [FULL, "application/json"], [UPI, Jws::ACCEPT], [FULL, Jws::ACCEPT]], resolver.requests
+  end
+
+  test "a passport delivered in the full serialization is not requested again" do
+    resolver = UrlResolver.new([UPI, "application/json"] => [200, "application/json", full_passport.to_json])
+    result = PassportFetcher.new(resolver).fetch(UPI)
+    assert_nil result.full
+    assert_equal [[UPI, "application/json"], [UPI, Jws::ACCEPT]], resolver.requests
+  end
+
+  test "a service that ignores representation=full gives no full representation" do
+    resolver = UrlResolver.new([UPI, "application/json"] => [200, "application/json", passport.to_json],
+                               [FULL, "application/json"] => [200, "application/json", passport.to_json])
+    result = PassportFetcher.new(resolver).fetch(UPI)
+    assert_nil result.full
+    assert_nil result.info[:fullRepresentation]
+  end
+
+  test "a JWS delivered without representation=full is not requested again" do
+    jws = sign_jws(passport, kid: "#{did_key}##{key_multibase}")
+    resolver = UrlResolver.new([UPI, "application/json"] => [200, "application/json", passport.to_json],
+                               [UPI, Jws::ACCEPT] => [200, "application/vc+jwt", jws])
+    result = PassportFetcher.new(resolver).fetch(UPI)
+    assert_equal jws, result.jws.compact
+    refute_includes resolver.requests, [FULL, Jws::ACCEPT]
+  end
 end
