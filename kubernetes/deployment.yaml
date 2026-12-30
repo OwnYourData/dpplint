@@ -26,7 +26,7 @@ spec:
             app: dpplint
       containers:
       - name: dpplint
-        image: oydeu/dpplint@sha256:a2ba43258caeb3a9a5a61c004d8fb60f770279352ebbb88adeaab5c9d7d5bc37
+        image: oydeu/dpplint@sha256:55b4d43ed441f4d3d8f202342c5c9800972c5e443c2970181fb5b44a5ad540e3
         imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 3000
