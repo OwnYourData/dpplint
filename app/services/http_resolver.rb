@@ -6,7 +6,7 @@ require "timeout"
 # Plain HTTP(S) GET like a phone scanning a data carrier: no credentials,
 # redirects followed, optional Accept header. Responses are cached per run.
 # Header fields of the final response are kept as a Hash of lower-case field
-# name => list of values.
+# name => list of values; `redirects` lists the URLs redirected to, in order.
 #
 # Requests go through httpx, which negotiates HTTP/2 via ALPN and falls back
 # to HTTP/1.1 for servers without HTTP/2 (DPP services may refuse HTTP/1.x,
@@ -24,7 +24,7 @@ require "timeout"
 # redirect, but never beyond the time limit of the check (CheckDeadline): once
 # that is reached, CheckDeadline::Reached is raised instead of an answer.
 class HttpResolver
-  Response = Struct.new(:url, :status, :content_type, :body, :error, :headers, :http_version, keyword_init: true) do
+  Response = Struct.new(:url, :status, :content_type, :body, :error, :headers, :http_version, :redirects, keyword_init: true) do
     def media_type = content_type.to_s.split(";").first.to_s.strip.downcase
     def success? = error.nil? && status.between?(200, 299)
   end
@@ -55,6 +55,11 @@ class HttpResolver
 
   def get(url, accept: nil)
     cached([:get, url, accept]) { fetch(url, accept, :get) }
+  end
+
+  # HEAD, redirects followed; the body is not kept.
+  def head(url)
+    cached([:head, url]) { fetch(url, nil, :head) }
   end
 
   # Whether a URL answers, without downloading it: HEAD, and a ranged GET if
@@ -102,19 +107,21 @@ class HttpResolver
     uri = URI.parse(url)
     return Response.new(url: url, error: "not an HTTP(S) URL") unless uri.is_a?(URI::HTTP) && uri.host.present?
 
+    redirects = []
     MAX_REDIRECTS.times do
       res = request(uri, accept, mode)
       if res.status.between?(300, 399) && res.headers["location"]
         uri += res.headers["location"]
-        return Response.new(url: uri.to_s, error: "redirect to a URL that is not HTTP(S)") unless uri.is_a?(URI::HTTP)
+        redirects << uri.to_s
+        return Response.new(url: uri.to_s, error: "redirect to a URL that is not HTTP(S)", redirects: redirects) unless uri.is_a?(URI::HTTP)
 
         next
       end
       body = mode == :get ? res.body.to_s : nil
       return Response.new(url: uri.to_s, status: res.status, content_type: res.headers["content-type"], body: body,
-                          headers: header_lists(res.headers), http_version: res.version)
+                          headers: header_lists(res.headers), http_version: res.version, redirects: redirects)
     end
-    Response.new(url: uri.to_s, error: "more than #{MAX_REDIRECTS} redirects")
+    Response.new(url: uri.to_s, error: "more than #{MAX_REDIRECTS} redirects", redirects: redirects)
   rescue URI::InvalidURIError
     Response.new(url: url, error: "not a valid URL")
   rescue CheckDeadline::Reached

@@ -146,16 +146,27 @@ complete and are not a legal assessment.
   `skipped`.
 - Criteria with `check.type: json_schema` (DPP-BAT-002) validate a passport
   in the compressed serialization against JSON Schemas of a third-party
-  artifact set, today the Semantic Data Artifacts 1.0.0 of the EU DPP
-  registry: the public view for batteries and the schema of the subgroup that
-  `contentSpecificationIds` names. Values that are IRIs of a concept scheme
-  of the set must be concepts of it. Each finding names the JSON Pointer of
-  the value and the publisher's message code. A passport in the expanded full
-  serialization, or one that names another version of the content
-  specification, is `skipped` (`not_evaluated`). The artifacts are not in this
-  repository: `docker/fetch_artifacts.rb` fetches them when the image is built,
-  as dpp-criteria describes them in `artifacts/`, and rejects every file whose
+  artifact set, today the Semantic Data Artifacts of the EU DPP registry,
+  releases 2.0.0 and 1.0.0: the passport is checked against the release whose
+  content specification it names, with the public view for batteries and the
+  schema of the subgroup that `contentSpecificationIds` names. In release
+  2.0.0 coded values (units, chemistry, critical raw materials, …) must be
+  codes of their vocabulary; in release 1.0.0 values that are IRIs of a
+  concept scheme of the set must be concepts of it. Each finding names the
+  JSON Pointer of the value and the publisher's message code. A passport in
+  the expanded full serialization, or one that names another release, is
+  `skipped` (`not_evaluated`). The artifacts are not in this repository:
+  `docker/fetch_artifacts.rb` fetches them when the image is built, as
+  dpp-criteria describes them in `artifacts/`, and rejects every file whose
   SHA-256 differs.
+- Criteria with `check.type: registry` (DPP-REG-025 to DPP-REG-029) check what
+  the EU DPP registry requires of the passport it retrieves:
+  `contentSpecificationIds` against the release manifests of an artifact set,
+  at most three redirects and none from HTTPS to HTTP, at most 5 MB, the
+  compressed serialization without a representation parameter (and HEAD), and
+  the product identifier in the passport. They reuse the request for the
+  passport; only HEAD is an extra request. Without a product identifier
+  (`POST /api/v1/validate`) only the content specifications are checked.
 - Criteria whose condition does not hold are reported as `skipped`.
 - Every `skipped` criterion carries a `reason` and a `reason_code`
   (`not_applicable`, `no_evidence`, `not_evaluated`, … as defined under
@@ -366,7 +377,16 @@ The image also contains, unchanged and under their own licences, the
 third-party artifact sets that dpp-criteria describes, in
 `/usr/src/app/artifacts/<id>/`, each with its licence text (`LICENSE`) and its
 description (`ARTIFACTS.yaml`).
-The Semantic Data Artifacts of the EU DPP registry (`eu-dpp-1.0.0`) are
-© European Union and licensed under the
+The Semantic Data Artifacts of the EU DPP registry are © European Union:
+release 2.0.0 (`eu-dpp-2.0.0`) is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), release 1.0.0
+(`eu-dpp-1.0.0`) under the
 [EUPL 1.2](https://interoperable-europe.ec.europa.eu/collection/eupl/eupl-text-eupl-12);
 dpplint uses them unchanged and does not modify them.
+
+The test vectors `test/fixtures/files/json_schema/DPP-BAT-002/*/eu-2.0.0-*.json`
+are adapted from the example passports in `tests/conforms/` of release 2.0.0,
+© European Union, 2026, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the valid vectors
+are the public example passports unchanged; each invalid vector changes one
+value or removes one member, as its file name says.

@@ -13,7 +13,10 @@
 # the elementIds of the passport are unique (in the compressed serialization
 # on `source`, the passport as delivered: the bytes of the response or of the
 # posted body); criteria with check.type json_schema validate the passport
-# against JSON Schemas of an artifact set baked into the image.
+# against JSON Schemas of an artifact set baked into the image; criteria with
+# check.type registry check what the EU DPP registry requires of the passport
+# it retrieves (release manifests of an artifact set, redirects, size,
+# default serialization, product identifier).
 #
 # A check ends within its time limit (CheckDeadline): a criterion whose
 # requests are cut off by it, or that would need a request after it, is
@@ -113,7 +116,7 @@ class PassportLinter
 
     return resolve(base, check) if check["type"] == "resolve"
     return html(base, check) if check["type"] == "html"
-    unless %w[shacl did proof links element_ids json_schema].include?(check["type"])
+    unless %w[shacl did proof links element_ids json_schema registry].include?(check["type"])
       return skip(base, "check type #{check['type']} is not implemented in this version", "not_evaluated")
     end
     return skip(base, "passport could not be retrieved", "not_evaluated") if passport.nil?
@@ -128,6 +131,7 @@ class PassportLinter
     return links(base, check, passport) if check["type"] == "links"
     return element_ids(base, check, passport) if check["type"] == "element_ids"
     return json_schema(base, check, passport) if check["type"] == "json_schema"
+    return registry(base, check, passport) if check["type"] == "registry"
 
     return skip(base, "no shapes available for #{check['shapes_select']}", "not_evaluated") unless check["structure"]
 
@@ -194,6 +198,13 @@ class PassportLinter
 
   def json_schema(base, check, passport)
     outcome = JsonSchemaCheck.new(check, passport).outcome
+    return skip(base, outcome.skipped, outcome.code) if outcome.skipped
+
+    base.merge(result: result_for(outcome.messages), messages: outcome.messages)
+  end
+
+  def registry(base, check, passport)
+    outcome = RegistryCheck.new(check, passport, product_id: @product_id, resolver: @resolver).outcome
     return skip(base, outcome.skipped, outcome.code) if outcome.skipped
 
     base.merge(result: result_for(outcome.messages), messages: outcome.messages)
