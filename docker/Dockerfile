@@ -38,11 +38,12 @@ COPY --from=criteria /criteria/scripts/serve_structures.js ./docker/serve_struct
 COPY --from=criteria /criteria/REF ./CRITERIA_REF
 COPY --from=criteria /criteria/build/soya-context.json ./SOYA_CONTEXT.json
 # What the image checks against (CheckedAgainst): written by
-# scripts/checked_against.rb of dpp-criteria from its criteria, artifact sets
-# and data points at the commit of the build.
+# scripts/checked_against.rb of dpp-criteria from its criteria, artifact sets,
+# guidance documents and data points at the commit of the build.
 COPY --from=criteria /criteria/artifacts ./criteria-meta/artifacts
 COPY --from=criteria /criteria/criteria ./criteria-meta/criteria
 COPY --from=criteria /criteria/datapoints ./criteria-meta/datapoints
+COPY --from=criteria /criteria/guidance ./criteria-meta/guidance
 COPY --from=criteria /criteria/scripts/checked_against.rb ./criteria-meta/scripts/checked_against.rb
 COPY --from=criteria /criteria/COMMIT_INFO ./criteria-meta/COMMIT_INFO
 RUN ruby criteria-meta/scripts/checked_against.rb criteria-meta > CHECKED_AGAINST.json && rm -rf criteria-meta
