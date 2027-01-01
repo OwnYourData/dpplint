@@ -5,6 +5,7 @@
 /criteria
 /structures
 /CRITERIA_REF
+/CHECKED_AGAINST.json
 
 # Third-party artifact sets, fetched by docker/fetch_artifacts.rb (never committed)
 /artifacts/

@@ -59,6 +59,11 @@
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 600; color: var(--on-status); }
     .passed { background: var(--pass); } .warning { background: var(--warn); } .failed { background: var(--fail); } .skipped { background: var(--skip); }
     ul.msg { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: .9rem; }
+    .checked { margin: 32px 0 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: .92rem; }
+    .checked h2 { font-size: 1rem; margin: 0 0 6px; }
+    .checked ul { margin: 0; padding-left: 18px; }
+    .checked li { margin: 2px 0; overflow-wrap: anywhere; }
+    .checked .notice { margin: 8px 0 0; }
     footer { margin-top: 56px; padding: 24px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
     footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     footer a { color: var(--muted); }
@@ -94,7 +99,7 @@
     <button type="button" id="retry">Try again</button>
   </div>
   <div id="result"></div>
-
+<%= render "home/checked_against", checked: @checked %>
 </main>
 <footer>
   <div class="wrap">
@@ -141,14 +146,26 @@
   };
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const dateText = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+    return m ? `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}` : String(iso || "");
+  };
+  // The artifact sets a result was checked against (checkedAgainst of the API).
+  const releaseText = (a) => `${a.name}, release ${a.version}${a.published ? " of " + dateText(a.published) : ""} (${a.publisher})`;
 
   const render = (d) => {
     const retrieval = d.retrieval || {};
+    const checked = d.checkedAgainst || {};
+    const sets = Object.fromEntries((checked.artifacts || []).map((a) => [a.id, a]));
+    const applied = (checked.passport && checked.passport.artifacts) || [];
     const rows = [...d.criteria].sort((a, b) => order[a.result] - order[b.result] || a.id.localeCompare(b.id)).map((c) => {
       const notes = (c.messages || []).map((m) => `<li>${esc(m.message)}</li>`).join("") + (c.reason ? `<li>${esc(c.reason)}</li>` : "");
       const proposed = c.counted === false ? ` <span class="notice">(${esc(c.status)}, not counted)</span>` : "";
+      const against = (c.artifacts || []).map((id) => sets[id] ? `release ${sets[id].version}` : id).join(", ");
+      const againstNote = against ? `<div class="notice">Checked against ${esc(against)}</div>` : "";
       const id = c.description_url ? `<a href="${esc(c.description_url)}" target="_blank" rel="noopener" title="Description of the criterion">${esc(c.id)}</a>` : esc(c.id);
-      return `<tr><td class="id">${id}</td><td>${esc(c.title)}${proposed}${notes ? `<ul class="msg">${notes}</ul>` : ""}</td>
+      return `<tr><td class="id">${id}</td><td>${esc(c.title)}${proposed}${againstNote}${notes ? `<ul class="msg">${notes}</ul>` : ""}</td>
               <td>${esc(c.level)}</td><td><span class="badge ${esc(c.result)}">${esc(c.result)}</span>${c.reason_code ? `<div class="notice">${esc(reasonLabel(c.reason_code))}</div>` : ""}</td></tr>`;
     }).join("");
     resultEl.innerHTML = `
@@ -156,6 +173,7 @@
         (${d.summary.failed} failed, ${d.summary.warnings} with warnings, ${esc(skippedText(d.summary))})
         ${d.summary.proposed_not_counted ? `<div class="notice">Proposed criteria, not counted: ${esc(d.summary.proposed_not_counted.text)}</div>` : ""}
         <div class="notice" style="overflow-wrap:anywhere">Retrieved: ${esc(retrieval.url)} · HTTP ${esc(retrieval.status)} · ${esc(retrieval.contentType)}${retrieval.error ? " · " + esc(retrieval.error) : ""}</div>
+        ${applied.length ? `<div class="notice">This passport was checked against ${esc(applied.map(releaseText).join("; "))}.</div>` : ""}
         ${(d.notices || []).map((n) => `<div class="notice">${esc(n)}</div>`).join("")}
         <div class="notice">${esc(d.notice)}</div></div>
       <div class="scroll"><table><thead><tr><th>Criterion</th><th>Requirement and findings</th><th>Level</th><th>Result</th></tr></thead><tbody>${rows}</tbody></table></div>`;

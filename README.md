@@ -192,7 +192,16 @@ complete and are not a legal assessment.
   `DPPLINT_ALLOW_PRIVATE_NETWORKS=1` lifts this for local development.
 - API documentation: `/api-docs`.
 - `GET /version` names the versions of dpplint, dpp-criteria and the SOyA
-  web-cli. `GET /ready` answers 200 when the instance can check passports
+  web-cli, and, under `checkedAgainst`, what the image checks against: the
+  dpp-criteria commit with its date and links, the artifact sets of the
+  criteria (such as the releases of the EU registry's Semantic Data
+  Artifacts) with their dates, the guidance of the data points and the
+  harmonised standards the criteria name. dpp-criteria writes this when the
+  image is built (`scripts/checked_against.rb`). Every check returns it too,
+  with `checkedAgainst.passport.artifacts`: the artifact sets that criteria of
+  this passport were checked against; each such result names them under
+  `artifacts`. The start page shows the same as "Checked against", below the
+  result of a check. `GET /ready` answers 200 when the instance can check passports
   (the SOyA web-cli and the SOyA repository with the structures of the image
   answer) and 503 with the reason when not; the result is held and renewed at
   most every 30 s, every second while not ready.

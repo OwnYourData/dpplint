@@ -1,0 +1,32 @@
+<%# What the checks are checked against (CheckedAgainst): at most four lines, from
+    CHECKED_AGAINST.json of the image; left out when the image has no such file. -%>
+<% if checked.available? -%>
+  <section class="checked" aria-labelledby="checked-against">
+    <h2 id="checked-against">Checked against</h2>
+    <ul>
+<% if (c = checked.criteria) -%>
+      <li>Criteria: <a href="<%= c["url"] %>">dpp-criteria <%= c["commit"].to_s[0, 7] %></a> of <%= CheckedAgainst.date_text(c["date"]) %>
+        &middot; <a href="<%= c["list_url"] %>">list of criteria</a></li>
+<% end -%>
+<% checked.artifact_groups.each do |(publisher, name), sets| -%>
+      <li><%= name %>:
+<% sets.each_with_index do |a, i| -%>
+        <a href="<%= a["description_url"] %>">release <%= a["version"] %></a><%= " of #{CheckedAgainst.date_text(a["published"])}" if a["published"] %><%= ", for passports that name it" if i.positive? %><%= i < sets.size - 1 ? ";" : "" %>
+<% end -%>
+<% if (page = sets.filter_map { |a| a["page"] }.first) -%>
+        &middot; published by the <a href="<%= page %>"><%= publisher %></a>
+<% else -%>
+        &middot; published by the <%= publisher %>
+<% end -%>
+      </li>
+<% end -%>
+<% checked.guidance.each do |g| -%>
+      <li><%= g["label"] %>: <% if g["url"] %><a href="<%= g["url"] %>"><%= g["source"] %></a><% else %><%= g["source"] %><% end %></li>
+<% end -%>
+<% if checked.standards.any? -%>
+      <li>Harmonised standards named in the criteria: <%= checked.standards.join(", ") %></li>
+<% end -%>
+    </ul>
+    <p class="notice">Results of automated checks only. They are no certification and establish no presumption of conformity.</p>
+  </section>
+<% end -%>

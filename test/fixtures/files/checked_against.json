@@ -1,0 +1,45 @@
+{
+  "criteria": {
+    "name": "dpp-criteria",
+    "repository": "https://github.com/OwnYourData/dpp-criteria",
+    "commit": "ec7f538c929bdec8adc55cc6071dfcc9bacb6564",
+    "date": "2026-12-30T15:32:30+01:00",
+    "url": "https://github.com/OwnYourData/dpp-criteria/tree/ec7f538c929bdec8adc55cc6071dfcc9bacb6564",
+    "list_url": "https://github.com/OwnYourData/dpp-criteria/blob/ec7f538c929bdec8adc55cc6071dfcc9bacb6564/criteria/README.md"
+  },
+  "artifacts": [
+    {
+      "id": "eu-dpp-2.0.0",
+      "name": "DPP Registry – Semantic Data Artifacts",
+      "publisher": "European Commission",
+      "version": "2.0.0",
+      "published": "2026-12-17",
+      "page": "https://single-market-economy.ec.europa.eu/single-market/digital-product-passport/resources-documentation_en",
+      "description_url": "https://github.com/OwnYourData/dpp-criteria/blob/ec7f538c929bdec8adc55cc6071dfcc9bacb6564/artifacts/eu-dpp-2.0.0.yaml"
+    },
+    {
+      "id": "eu-dpp-1.0.0",
+      "name": "DPP Registry – Semantic Data Artifacts",
+      "publisher": "European Commission",
+      "version": "1.0.0",
+      "published": "2026-10-30",
+      "description_url": "https://github.com/OwnYourData/dpp-criteria/blob/ec7f538c929bdec8adc55cc6071dfcc9bacb6564/artifacts/eu-dpp-1.0.0.yaml"
+    }
+  ],
+  "guidance": [
+    {
+      "regime": "BATT",
+      "label": "Battery passport data points",
+      "source": "European Commission, Guidance Document: Digital Batteries Passport – data points by category, version 5 of 23 December 2026",
+      "url": "https://single-market-economy.ec.europa.eu/document/download/cd1e5e6c-4a4a-4b99-995a-49eb6916187e_en"
+    }
+  ],
+  "standards": [
+    "EN 18216:2026",
+    "EN 18219:2026",
+    "EN 18220:2026",
+    "EN 18221:2026",
+    "EN 18222:2026",
+    "EN 18223:2026"
+  ]
+}

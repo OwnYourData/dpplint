@@ -49,6 +49,14 @@ class RegistryCheckTest < ActiveSupport::TestCase
     assert_empty specs(IND)
   end
 
+  test "content_specifications names the artifact sets whose manifests it used" do
+    check = { "type" => "registry", "rule" => "content_specifications", "artifacts" => ["eu-dpp-2.0.0"] }
+    assert_equal ["eu-dpp-2.0.0"], outcome(check, passport: { "contentSpecificationIds" => IND }).artifacts
+    assert_nil outcome(check, passport: { "contentSpecificationIds" => ["https://example.org/other/1.0"] }).artifacts
+    assert_nil outcome({ "type" => "registry", "rule" => "product_identifier", "path" => "$.uniqueProductIdentifier" },
+                       passport: { "uniqueProductIdentifier" => UPI }).artifacts
+  end
+
   test "a missing subgroup, core or product group is a violation" do
     assert_match(/requires a subgroup release \(evb, ind, lmt\)/, specs(IND.first(2)).first.last)
     assert_equal [["violation", "contentSpecificationIds names no core release"]], specs(IND.drop(1))

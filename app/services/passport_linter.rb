@@ -24,6 +24,10 @@
 # checked on the full serialization; all other criteria on the passport as
 # delivered without a parameter.
 #
+# Results of json_schema and registry criteria name the artifact sets they
+# checked against (`artifacts`); the report lists them for the passport under
+# `checkedAgainst` (CheckedAgainst), next to what the image checks against.
+#
 # A check ends within its time limit (CheckDeadline): a criterion whose
 # requests are cut off by it, or that would need a request after it, is
 # reported as skipped (not_evaluated) with the reason; the results reached
@@ -64,7 +68,8 @@ class PassportLinter
       notice: "Results of automated checks only. They are no certification and establish no presumption of conformity.",
       notices: SoyaContext.new.notices(reports.reject { |_, r| r[:error] }.keys) + time_limit_notices(criteria),
       timeLimit: { seconds: @deadline.seconds, reached: @deadline.hit? },
-      "dpp-criteria": Rails.configuration.x.dpplint.criteria_ref
+      "dpp-criteria": Rails.configuration.x.dpplint.criteria_ref,
+      checkedAgainst: CheckedAgainst.current.to_api(criteria.flat_map { |c| Array(c[:artifacts]) })
     }
   end
 
@@ -210,14 +215,15 @@ class PassportLinter
     outcome = JsonSchemaCheck.new(check, passport).outcome
     return skip(base, outcome.skipped, outcome.code) if outcome.skipped
 
-    base.merge(result: result_for(outcome.messages), messages: outcome.messages)
+    base.merge(result: result_for(outcome.messages), messages: outcome.messages, artifacts: outcome.artifacts)
   end
 
   def registry(base, check, passport)
     outcome = RegistryCheck.new(check, passport, product_id: @product_id, resolver: @resolver).outcome
     return skip(base, outcome.skipped, outcome.code) if outcome.skipped
 
-    base.merge(result: result_for(outcome.messages), messages: outcome.messages)
+    result = base.merge(result: result_for(outcome.messages), messages: outcome.messages)
+    outcome.artifacts.present? ? result.merge(artifacts: outcome.artifacts) : result
   end
 
   def links(base, check, passport)
