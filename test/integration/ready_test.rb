@@ -35,7 +35,7 @@ class ReadyTest < ActionDispatch::IntegrationTest
     get "/version"
     assert_response :ok
     body = response.parsed_body
-    assert_equal %w[service version dpp-criteria soya-web-cli soya-context], body.keys
+    assert_equal %w[service version dpp-criteria soya-web-cli soya-context checkedAgainst], body.keys
     assert_nil body["soya-web-cli"]
   ensure
     config.soya_web_cli = previous

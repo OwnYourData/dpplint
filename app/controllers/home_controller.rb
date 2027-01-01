@@ -10,6 +10,7 @@ class HomeController < ActionController::Base
   def show
     @product_id = params[:productId].to_s
     @criteria_ref = Rails.configuration.x.dpplint.criteria_ref
+    @checked = CheckedAgainst.current
     @check_timeout = Rails.configuration.x.dpplint.check_timeout.round
     @check_client = CHECK_CLIENT
     @click_ids = CLICK_IDS

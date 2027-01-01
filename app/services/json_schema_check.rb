@@ -14,7 +14,9 @@
 # the publisher (under `message`, or under `errorMessage` keyed by the failing
 # keyword); the alternatives of an anyOf or oneOf count as one finding.
 class JsonSchemaCheck
-  Outcome = Struct.new(:skipped, :code, :messages, keyword_init: true)
+  # artifacts: the id of the artifact set of the release the passport was
+  # checked against, if it was checked.
+  Outcome = Struct.new(:skipped, :code, :messages, :artifacts, keyword_init: true)
 
   MAX_LISTED = 10
 
@@ -44,7 +46,7 @@ class JsonSchemaCheck
     messages = schema_messages(set)
     messages += code_messages(set)
     messages += vocabulary_messages(set) if @release["vocabularies"]
-    Outcome.new(messages: messages)
+    Outcome.new(messages: messages, artifacts: [set.id])
   rescue ArtifactSet::Missing => e
     Outcome.new(skipped: e.message, code: "not_evaluated")
   end

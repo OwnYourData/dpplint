@@ -18,7 +18,9 @@
 # makes (Accept: application/json, cached by HttpResolver), so they add no
 # request apart from HEAD.
 class RegistryCheck
-  Outcome = Struct.new(:skipped, :code, :messages, keyword_init: true)
+  # artifacts: the ids of the artifact sets whose release manifests the
+  # passport was checked against (content_specifications).
+  Outcome = Struct.new(:skipped, :code, :messages, :artifacts, keyword_init: true)
 
   RETRIEVAL = %w[redirects size default_representation product_identifier].freeze
   ACCEPT = "application/json".freeze
@@ -131,7 +133,12 @@ class RegistryCheck
   end
 
   def content_specifications
-    manifests = Array(@check["artifacts"]).each_with_object({}) { |id, h| h.merge!(ArtifactSet.load(id, @artifacts_dir).manifests) }
+    sets = {}
+    manifests = Array(@check["artifacts"]).each_with_object({}) do |id, h|
+      set = ArtifactSet.load(id, @artifacts_dir)
+      set.manifests.each_key { |release| sets[release] = set.id }
+      h.merge!(set.manifests)
+    end
     named = Array(@passport["contentSpecificationIds"]).grep(String)
     hosts = manifests.keys.map { |k| URI(k).host rescue nil }.compact.uniq
     known, other = named.partition { |id| manifests.key?(id) }
@@ -144,7 +151,7 @@ class RegistryCheck
     releases = known.map { |id| manifests[id] }
     messages += layer_messages(releases)
     messages += validity_messages(releases)
-    Outcome.new(messages: messages)
+    Outcome.new(messages: messages, artifacts: known.map { |id| sets[id] }.uniq)
   end
 
   def layer_messages(releases)

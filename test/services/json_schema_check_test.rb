@@ -118,6 +118,7 @@ class JsonSchemaCheckTest < ActiveSupport::TestCase
     %w[evb ind lmt].each do |sub|
       r = lint(passport("valid", "eu-2.0.0-#{sub}"))
       assert_equal "passed", r[:result], "#{sub}: #{r[:messages] || r[:reason]}"
+      assert_equal ["eu-dpp-2.0.0"], r[:artifacts], "#{sub}: the result names the release it was checked against"
     end
   end
 
@@ -146,6 +147,7 @@ class JsonSchemaCheckTest < ActiveSupport::TestCase
   test "a 1.0.0 passport is checked against release 1.0.0" do
     r = lint(passport("valid", "industrial"))
     assert_equal "passed", r[:result]
+    assert_equal ["eu-dpp-1.0.0"], r[:artifacts]
     p = passport("valid", "industrial")
     p["contentSpecificationIds"] = ["#{EU2}core/2.0.0", "#{EU2}products/batteries/2.0.0", "#{EU2}products/batteries/subgroups/ind/2.0.0"]
     refute_equal "passed", lint(p)[:result], "a 1.0.0 passport that claims 2.0.0 is checked against 2.0.0"
